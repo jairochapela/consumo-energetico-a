@@ -1,0 +1,139 @@
+---
+title: "Exploracion del dataset de consumo energético"
+author: "Jairo Chapela"
+date: "`r Sys.Date()`"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+library(tidyverse)
+library(readxl)
+library(magrittr)
+library(reshape2)
+```
+
+# Carga de datos
+
+Los datos provienen de este dataset:
+
+Tsanas, A. & Xifara, A. (2012). Energy Efficiency [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C51307.
+
+```{r}
+datos <- read_excel("../data/raw/ENB2012_data.xlsx")
+
+glimpse(datos)
+```
+
+## Comprobación de NA y valores incorrectos
+
+```{r}
+sum(is.na(datos))
+```
+
+Observamos que no hay valores vacíos (NA).
+
+# Limpieza de datos
+
+```{r}
+datos %>%
+  rename(
+    Relative_Compactness = `X1`,
+    Surface_Area = `X2`,
+    Wall_Area = `X3`,
+    Roof_Area = `X4`,
+    Overall_Height = `X5`,
+    Orientation = `X6`,
+    Glazing_Area = `X7`,
+    Glazing_Area_Distribution = `X8`,
+    Heating_Load = `Y1`,
+    Cooling_Load = `Y2`
+  ) %>%
+  mutate(
+    Orientation = factor(Orientation, levels=2:5, labels=c("N", "E", "S", "W")),
+    Glazing_Area_Distribution = factor(Glazing_Area_Distribution, levels=0:5, labels=c(NA, "Uniforme", "N", "E", "S", "W"))
+  ) -> datos
+```
+
+
+
+# Estadísticas descriptivas
+
+## Obtención de estadísticas básicas
+
+```{r}
+summary(datos)
+```
+
+## Correlaciones
+
+Dibujamos la matriz de correlaciones como un mapa de calor.
+
+```{r}
+cor_matrix <- datos %>%
+  select_if(is.numeric) %>%
+  cor()
+
+cor_matrix %>%
+  melt() %>%
+  ggplot(aes(x=Var1, y=Var2, fill=value)) +
+    geom_tile() +
+    geom_text(aes(label=round(value, 1)), color="black", size=4) +
+    scale_fill_gradient2(low="blue", high="red", mid="gray", limit=c(-1, 1), name="Correlación") +
+    theme_minimal() +
+    theme(axis.text.x = element_text(angle=45, vjust=1, hjust=1)) +
+    labs(title = "Mapa de calor de correlaciones")
+```
+
+## Nubes de puntos entre pares de variables
+
+```{r}
+pairs(
+  datos %>% select_if(is.numeric),
+  col = "blue",
+  main = "Comparativa de variables numéricas"
+)
+```
+
+## Nube de puntos entre variables con fuerte relación
+
+
+```{r}
+ggplot(datos, aes(x=Roof_Area, y=Heating_Load)) +
+  geom_point(color="blue") +  
+  geom_smooth(method="lm", color="red", formula = y ~ x) +  
+  labs(x = "Área del techo", y = "Carga de calefacción", title = "Relación entre área del tejado y consumo de calefacción")
+```
+
+
+```{r}
+ggplot(datos, aes(x=Surface_Area, y=Heating_Load)) +
+  geom_point(color="blue") +  
+  geom_smooth(method="lm", color="red", formula = y ~ x) +  
+  labs(x = "Superficie", y = "Carga de calefacción", title = "Relación entre superficie y consumo de calefacción")
+```
+
+## Influencia de la orientación
+
+```{r}
+ggplot(datos, aes(x=Orientation, y=Heating_Load)) +
+  geom_boxplot(fill="orange")
+```
+
+```{r}
+ggplot(datos, aes(x=Orientation, y=Cooling_Load)) +
+  geom_boxplot(fill="lightblue")
+```
+
+```{r}
+ggplot(datos, aes(x=Orientation, y=Glazing_Area_Distribution)) +
+  geom_tile(aes(fill=Heating_Load), color="white") +
+  scale_fill_gradient(low="yellow", high="red") +
+  labs(x = "Orientación", y = "Distribución del área acristalada", 
+       title = "Consumo de calefacción dependiendo de orientaciones")
+```
+# Guardado de los datos limpios
+
+```{r}
+write_csv(datos, "../data/procesados/energy_efficiency_cleaned.csv")
+```
+
