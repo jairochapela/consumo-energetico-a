@@ -1,0 +1,74 @@
+---
+title: "Elaboración de modelos de regresión"
+output: html_document
+---
+
+```{r}
+library(tidyverse)
+library(broom)
+```
+
+# Carga de datos
+
+Cargamos los datos previamente generados en el notebook de exploración.
+
+Es necesario ejecutar todas las órdenes de dicho notebook para disponer de los
+datos que aquí se cargan.
+
+```{r}
+datos <- read_csv("../data/procesados/energy_efficiency_cleaned.csv")
+```
+
+# Modelado como regresión lineal múltiple
+
+Vamos a crear un modelo de regresión lineal múltiple para predecir la variable
+"Heating_Load" en función de otras variables numéricas del conjunto de datos.
+
+```{r}
+modelo_h <- lm(Heating_Load ~ Wall_Area + Roof_Area + Overall_Height +
+                 Relative_Compactness, data = datos)
+sh <- summary(modelo_h)
+```
+
+```{r}
+modelo_c <- lm(Cooling_Load ~ Wall_Area + Roof_Area + Overall_Height +
+                 Relative_Compactness, data = datos)
+sc <- summary(modelo_c)
+```
+
+# Evaluación de los modelos de regresión
+
+Evaluamos los modelos utilizando el error cuadrático medio (MSE) y el coeficiente
+de determinación (R²).
+
+```{r}
+sh$r.squared
+```
+
+```{r}
+sc$r.squared
+```
+
+```{r}
+sh
+```
+```{r}
+sc
+```
+# Evaluación visual del rendimiento de los modelos
+
+```{r}
+pred <- augment(modelo_h, datos)
+ggplot(pred, aes(x=Heating_Load, y=.fitted)) +
+  geom_point() +
+  geom_abline(linetype="dashed", color="red") +
+  labs(x="Real", y="Predicción")
+```
+
+# Guardamos modelos
+
+```{r}
+saveRDS(modelo_h, "../data/procesados/modelo_heating_load.rds")
+saveRDS(modelo_c, "../data/procesados/modelo_cooling_load.rds")
+```
+
